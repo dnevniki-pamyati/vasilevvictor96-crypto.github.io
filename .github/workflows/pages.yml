@@ -51,6 +51,36 @@ jobs:
           python3 build_dzen.py
           test -s _site/read/index.html
           test -s _site/index.html
+      - name: Подготовить AdSense и сведения о конфиденциальности
+        working-directory: source
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          site = Path('_site')
+          publisher = 'pub-5972891360078834'
+          tag = '<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-' + publisher + '" crossorigin="anonymous"></script>'
+          link = '<a href="/privacy.html">Конфиденциальность</a>'
+          count = 0
+          for path in sorted(site.rglob('*.html')):
+              doc = path.read_text(encoding='utf-8')
+              if '</head>' not in doc:
+                  raise RuntimeError('Missing head: ' + str(path))
+              if 'adsbygoogle.js?client=ca-' not in doc:
+                  doc = doc.replace('</head>', tag+'\n</head>',1)
+              if '</footer>' in doc and 'href="/privacy.html"' not in doc:
+                  if '<div class="footer-links">' in doc:
+                      doc = doc.replace('<div class="footer-links">','<div class="footer-links">'+link,1)
+                  else:
+                      before, sep, after = doc.rpartition('</nav></div></footer>')
+                      doc = before+link+sep+after if sep else doc.replace('</footer>',link+'</footer>',1)
+              path.write_text(doc,encoding='utf-8')
+              count += 1
+          (site/'ads.txt').write_text('google.com, '+publisher+', DIRECT, f08c47fec0942fa0\n',encoding='utf-8')
+          policy = '''<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Конфиденциальность — Дневники памяти</title><style>body{margin:0;background:#151412;color:#eee6da;font:17px/1.7 system-ui,sans-serif}main{max-width:800px;margin:auto;padding:32px 20px 64px}a{color:#e4b96c}h1,h2{font-family:Georgia,serif;line-height:1.25}h1{font-size:36px}h2{font-size:25px}</style></head><body><main><nav><a href="/">Дневники памяти</a> · <a href="/read/">Истории</a></nav><h1>Конфиденциальность</h1><p>Информация относится к сайту vasilevvictor96-crypto.github.io. Обновлено 23 декабря 2026 года.</p><h2>Посещение сайта</h2><p>На сайте доступны художественные рассказы и каталог видео. Для чтения не нужна регистрация. Сайт размещён на GitHub Pages; при загрузке страниц хостинг может обрабатывать технические данные, такие как IP-адрес, сведения о браузере и запросы к серверу. Подробнее: <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">политика GitHub</a>.</p><h2>Реклама и файлы cookie</h2><p>На страницах подключён код Google AdSense. При показе рекламы Google и его рекламные партнёры могут использовать файлы cookie, локальное хранилище, IP-адрес, сведения об устройстве и посещениях для выбора объявлений, измерения показов и предотвращения злоупотреблений. Персонализация зависит от настроек и согласия посетителя, когда оно необходимо. Подробнее о том, <a href="https://policies.google.com/technologies/partner-sites?hl=ru">как Google использует данные на сайтах партнёров</a>. Настройки персонализации можно изменить в <a href="https://myadcenter.google.com/">центре рекламы Google</a>, а cookie — в настройках браузера.</p><h2>Видео и сторонние ссылки</h2><p>При просмотре встроенного видео YouTube, а также при переходе в Telegram, Дзен или на другие сайты обработка данных определяется правилами этих сервисов. <a href="https://policies.google.com/privacy?hl=ru">Политика конфиденциальности Google и YouTube</a>.</p><h2>О проекте</h2><p>Дневники памяти — проект оригинальных художественных рассказов. Официальные страницы: <a href="https://www.youtube.com/channel/UCqu_KIcRv6eACRm7KANhc5Q">YouTube</a>, <a href="https://t.me/dnevniki_pamyati_stories">Telegram</a>, <a href="https://dzen.ru/id/693928dbfd167b4d53a855ba">Дзен</a>. Для вопросов используйте доступные способы связи на официальных страницах проекта.</p><p><a href="/read/">Вернуться к рассказам</a></p></main></body></html>'''
+          (site/'privacy.html').write_text(policy,encoding='utf-8')
+          assert tag in (site/'index.html').read_text(encoding='utf-8')
+          print('AdSense code added to',count,'content pages; ads.txt and privacy page generated')
+          PY
       - uses: actions/upload-pages-artifact@v3
         with:
           path: source/_site
